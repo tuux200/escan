@@ -5,6 +5,9 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
+# Генерируем compile_commands.json для редактора (Code - OSS / clangd / cpptools)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
 include(FetchContent)
 
 find_package(yaml-cpp QUIET)
@@ -50,9 +53,14 @@ add_executable(escan
     src/NameTables.cpp
     src/ParseSegments.cpp
     src/UI.cpp
+    src/Mmap.cpp
 )
 
-target_include_directories(escan PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_include_directories(escan PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${CMAKE_CURRENT_SOURCE_DIR}/include
+)
+
 target_link_libraries(escan PRIVATE ftxui::screen ftxui::dom ${ESCAN_YAML_TARGET})
 
 if(WIN32)

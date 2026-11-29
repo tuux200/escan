@@ -43,13 +43,14 @@ std::vector<elf::Elf64_Shdr> readSectionHeaders(
     std::ifstream& file,
     const elf::Elf64_Ehdr& header
 ) {
-    file.clear();
+    file.clear(); //reset erorr flags 
     file.seekg(header.e_shoff, std::ios::beg);
     std::vector<elf::Elf64_Shdr> sections(header.e_shnum);
     file.read(reinterpret_cast<char*>(sections.data()), sections.size() * sizeof(elf::Elf64_Shdr));
 
     if (file.gcount() == static_cast<std::streamsize>(sizeof(elf::Elf64_Shdr) * sections.size())) {
         return sections;
+        
     } else {
         return {};
     }

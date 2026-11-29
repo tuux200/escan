@@ -3,7 +3,6 @@
 #include <vector>
 #include <iostream>
 #include "include/Elf.hpp"
-#include "include/ElfParse.hpp"
 
 bool checkMAGIC(const unsigned char ident[elf::EI_NIDENT]) {
     return ident[elf::EI_MAG0] == elf::ELFMAG0 &&
@@ -112,65 +111,16 @@ void printHeaderLayout(const elf::Elf64_Ehdr& header) {
     std::cout << "Section header string table index: " << header.e_shstrndx << '\n';
 }
 
-void printHeaderLayout(const elf::Elf32_Ehdr& header) {
-    std::cout << "Start of program headers: " << header.e_phoff << " (bytes into file)" << '\n';
-    std::cout << "Start of section headers: " << header.e_shoff << " (bytes into file)" << '\n';
-    std::cout << "Flags: 0x" << std::hex << header.e_flags << std::dec << '\n';
-    std::cout << "Size of this header: " << header.e_ehsize << " (bytes)" << '\n';
-    std::cout << "Size of program headers: " << header.e_phentsize << " (bytes)" << '\n';
-    std::cout << "Number of program headers: " << header.e_phnum << '\n';
-    std::cout << "Size of section headers: " << header.e_shentsize << " (bytes)" << '\n';
-    std::cout << "Number of section headers: " << header.e_shnum << '\n';
-    std::cout << "Section header string table index: " << header.e_shstrndx << '\n';
-}
-
 void readElf(std::ifstream& file) {
-    unsigned char ident[elf::EI_NIDENT]{};
-    file.clear();
-    file.seekg(0, std::ios::beg);
-    file.read(reinterpret_cast<char*>(ident), elf::EI_NIDENT);
+    elf::Elf64_Ehdr header{};
+    file.read(reinterpret_cast<char*>(&header), sizeof(header));
 
-    if (file.gcount() != elf::EI_NIDENT) {
+    if (file.gcount() != sizeof(header)) {
         std::cerr << "Error: File is too small for ELF header" << '\n';
         return;
     }
 
-    if (!checkMAGIC(ident)) {
-        std::cerr << "Error: Not an ELF file" << '\n';
-        return;
-    }
-
-    if (ident[elf::EI_CLASS] == elf::ELFCLASS32) {
-        elf::Elf32_Ehdr header{};
-        file.clear();
-        file.seekg(0, std::ios::beg);
-        file.read(reinterpret_cast<char*>(&header), sizeof(header));
-
-        if (file.gcount() != static_cast<std::streamsize>(sizeof(header))) {
-            std::cerr << "Error: File is too small for ELF header" << '\n';
-            return;
-        }
-
-        printMAGIC(header.e_ident);
-        printCLASS(header.e_ident);
-        printDATA(header.e_ident);
-        printElfVersion(header.e_version);
-        printOS(header.e_ident);
-        printElfType(header.e_type);
-        printARCH(header.e_machine);
-        printENTRY(header.e_entry);
-        printHeaderLayout(header);
-    } else if (ident[elf::EI_CLASS] == elf::ELFCLASS64) {
-        elf::Elf64_Ehdr header{};
-        file.clear();
-        file.seekg(0, std::ios::beg);
-        file.read(reinterpret_cast<char*>(&header), sizeof(header));
-
-        if (file.gcount() != static_cast<std::streamsize>(sizeof(header))) {
-            std::cerr << "Error: File is too small for ELF header" << '\n';
-            return;
-        }
-
+    if (checkMAGIC(header.e_ident)) {
         printMAGIC(header.e_ident);
         printCLASS(header.e_ident);
         printDATA(header.e_ident);
@@ -181,6 +131,7 @@ void readElf(std::ifstream& file) {
         printENTRY(header.e_entry);
         printHeaderLayout(header);
     } else {
-        std::cerr << "Error: Unexpected ELF class" << '\n';
+        std::cerr << "Error: Not an ELF file" << '\n';
+        return;
     }
 }
