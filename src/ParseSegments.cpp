@@ -1,133 +1,90 @@
 #include <iomanip>
-#include <fstream>
-#include <vector>
-#include <string>
 #include <iostream>
+#include <string>
+#include <vector>
+
 #include "include/Elf.hpp"
+#include "include/ParseSegments.hpp"
+#include "include/Reader.hpp"
 
 bool checkSegments(
     const elf::Elf64_Half e_phnum,
     const elf::Elf64_Off e_phoff
 ) {
-    if (e_phnum == 0 || e_phoff == 0) {
-        return false;
-    } else {
-        return true;
-    }
+    return e_phnum != 0 && e_phoff != 0;
 }
 
-std::vector<elf::Elf64_Phdr> readSegmentsHeaders(
-    std::ifstream& file,
-    const elf::Elf64_Ehdr& header
+template <typename Phdr>
+std::vector<Phdr> readProgramHeaders(
+    const Reader& reader,
+    elf::Elf64_Off offset,
+    elf::Elf64_Half count,
+    elf::Elf64_Half entrySize,
+    elf::ByteOrder order
 ) {
-    file.clear();
-    file.seekg(header.e_phoff, std::ios::beg);
-    std::vector<elf::Elf64_Phdr> segments(header.e_phnum);
-    file.read(reinterpret_cast<char*>(segments.data()), segments.size() * sizeof(elf::Elf64_Phdr));
-
-    if (file.gcount() == static_cast<std::streamsize>(sizeof(elf::Elf64_Phdr) * segments.size())) {
-        return segments;
-    } else {
+    if (count == 0 || entrySize < sizeof(Phdr)) {
         return {};
     }
+
+    const auto stride = static_cast<std::size_t>(entrySize);
+    const auto byteCount64 = static_cast<elf::Elf64_Xword>(count) * stride;
+    if (byteCount64 > reader.size()) {
+        return {};
+    }
+
+    const auto byteCount = static_cast<std::size_t>(byteCount64);
+    const auto* raw = reader.at(static_cast<std::size_t>(offset), byteCount);
+    if (raw == nullptr) {
+        return {};
+    }
+
+    std::vector<Phdr> segments;
+    segments.reserve(count);
+
+    for (std::size_t i = 0; i < count; ++i) {
+        segments.push_back(elf::readObject<Phdr>(raw + i * stride, order));
+    }
+
+    return segments;
 }
 
-elf::Elf64_Off vaddrToOffset(
-    const std::vector<elf::Elf64_Phdr>& segments,
-    elf::Elf64_Addr vaddr
+template <typename Phdr>
+bool vaddrToOffset(
+    const std::vector<Phdr>& segments,
+    elf::Elf64_Addr vaddr,
+    elf::Elf64_Off& offset
 ) {
-    for (const auto& seg : segments) {
-        if (seg.p_type == elf::PT_LOAD &&
-            vaddr >= seg.p_vaddr &&
-            vaddr < seg.p_vaddr + seg.p_filesz) {
-            return seg.p_offset + (vaddr - seg.p_vaddr);
+    for (const auto& segment : segments) {
+        if (segment.p_type != elf::PT_LOAD) {
+            continue;
         }
+
+        if (vaddr < segment.p_vaddr) {
+            continue;
+        }
+
+        const elf::Elf64_Addr delta = vaddr - segment.p_vaddr;
+        if (delta >= segment.p_filesz) {
+            continue;
+        }
+
+        offset = static_cast<elf::Elf64_Off>(segment.p_offset) + delta;
+        return true;
     }
-    return 0;
+
+    return false;
 }
 
-void printDynamicLibs(
-    std::ifstream& file,
-    const std::vector<elf::Elf64_Phdr>& segments
-) {
-    const elf::Elf64_Phdr* dynSeg = nullptr;
-    for (const auto& seg : segments) {
-        if (seg.p_type == elf::PT_DYNAMIC) {
-            dynSeg = &seg;
-            break;
-        }
-    }
-
-    if (!dynSeg || dynSeg->p_filesz == 0) {
-        std::cout << "Shared libraries: None (statically linked)" << '\n';
-        return;
-    }
-
-    size_t dynCount = dynSeg->p_filesz / sizeof(elf::Elf64_Dyn);
-    std::vector<elf::Elf64_Dyn> dynEntries(dynCount);
-
-    file.clear();
-    file.seekg(dynSeg->p_offset, std::ios::beg);
-    file.read(reinterpret_cast<char*>(dynEntries.data()), dynEntries.size() * sizeof(elf::Elf64_Dyn));
-
-    if (file.gcount() != static_cast<std::streamsize>(dynEntries.size() * sizeof(elf::Elf64_Dyn))) {
-        std::cerr << "Error: Failed to read PT_DYNAMIC entries" << '\n';
-        return;
-    }
-
-    elf::Elf64_Addr strtabVaddr = 0;
-    elf::Elf64_Xword strtabSize = 0;
-    std::vector<elf::Elf64_Xword> neededOffsets;
-
-    for (const auto& entry : dynEntries) {
-        if (entry.d_tag == elf::DT_NULL) {
-            break;
-        } else if (entry.d_tag == elf::DT_STRTAB) {
-            strtabVaddr = entry.d_un.d_ptr;
-        } else if (entry.d_tag == elf::DT_STRSZ) {
-            strtabSize = entry.d_un.d_val;
-        } else if (entry.d_tag == elf::DT_NEEDED) {
-            neededOffsets.push_back(entry.d_un.d_val);
-        }
-    }
-
-    if (neededOffsets.empty()) {
-        std::cout << "Shared libraries: None" << '\n';
-        return;
-    }
-
-    elf::Elf64_Off strtabOffset = vaddrToOffset(segments, strtabVaddr);
-    if (strtabOffset == 0 || strtabSize == 0) {
-        std::cerr << "Error: Failed to locate .dynstr table" << '\n';
-        return;
-    }
-
-    std::vector<char> dynstr(strtabSize);
-    file.clear();
-    file.seekg(strtabOffset, std::ios::beg);
-    file.read(dynstr.data(), strtabSize);
-
-    if (file.gcount() != static_cast<std::streamsize>(strtabSize)) {
-        std::cerr << "Error: Failed to read .dynstr table" << '\n';
-        return;
-    }
-
-    std::cout << "Shared libraries (.so):" << '\n';
-    for (size_t i = 0; i < neededOffsets.size(); ++i) {
-        if (neededOffsets[i] < dynstr.size()) {
-            std::cout << "  [" << std::setw(2) << i << "] " << &dynstr[neededOffsets[i]] << '\n';
-        }
-    }
-}
-
-void printSegments(
-    std::ifstream& file,
-    const std::vector<elf::Elf64_Phdr>& segments
-) {
+template <typename Phdr>
+void printSegments(const Reader& reader, const std::vector<Phdr>& segments) {
     std::cout << "Segments list:" << '\n';
-    for (size_t i = 0; i < segments.size(); ++i) {
+
+    for (std::size_t i = 0; i < segments.size(); ++i) {
+        const auto& segment = segments[i];
+
         std::cout << "  [" << std::setw(2) << i << "] Type: " << std::left << std::setw(13);
-        switch (segments[i].p_type) {
+
+        switch (segment.p_type) {
             case elf::PT_NULL:
                 std::cout << "NULL";
                 break;
@@ -161,56 +118,159 @@ void printSegments(
             case elf::PT_GNU_RELRO:
                 std::cout << "GNU_RELRO";
                 break;
+            case elf::PT_GNU_PROPERTY:
+                std::cout << "GNU_PROPERTY";
+                break;
             default:
-                if (segments[i].p_type >= elf::PT_LOPROC && segments[i].p_type <= elf::PT_HIPROC) {
+                if (segment.p_type >= elf::PT_LOPROC && segment.p_type <= elf::PT_HIPROC) {
                     std::cout << "PROC_SPECIFIC";
                 } else {
                     std::cout << "UNKNOWN";
                 }
                 break;
         }
-        std::cout << std::right;
 
-        std::cout << " Flags: ";
-        if (segments[i].p_flags & elf::PF_R) {
-            std::cout << 'R';
-        } else {
-            std::cout << '-';
-        }
-
-        if (segments[i].p_flags & elf::PF_W) {
-            std::cout << 'W';
-        } else {
-            std::cout << '-';
-        }
-
-        if (segments[i].p_flags & elf::PF_X) {
-            std::cout << 'X';
-        } else {
-            std::cout << '-';
-        }
+        std::cout << std::right << " Flags: ";
+        std::cout << ((segment.p_flags & elf::PF_R) ? 'R' : '-');
+        std::cout << ((segment.p_flags & elf::PF_W) ? 'W' : '-');
+        std::cout << ((segment.p_flags & elf::PF_X) ? 'X' : '-');
 
         std::cout << std::hex << std::setfill('0');
-        std::cout << "   Offset: 0x" << std::setw(6) << segments[i].p_offset;
-        std::cout << "   VirtAddr: 0x" << std::setw(8) << segments[i].p_vaddr;
-        std::cout << "   FileSz: 0x" << std::setw(6) << segments[i].p_filesz;
-        std::cout << "   MemSz: 0x" << std::setw(6) << segments[i].p_memsz;
-        std::cout << "   Align: 0x" << segments[i].p_align;
+        std::cout << "   Offset: 0x" << std::setw(8) << segment.p_offset;
+        std::cout << "   VirtAddr: 0x" << std::setw(16) << segment.p_vaddr;
+        std::cout << "   FileSz: 0x" << std::setw(8) << segment.p_filesz;
+        std::cout << "   MemSz: 0x" << std::setw(8) << segment.p_memsz;
+        std::cout << "   Align: 0x" << segment.p_align;
         std::cout << std::dec << std::setfill(' ') << '\n';
 
-        if (segments[i].p_type == elf::PT_INTERP && segments[i].p_filesz > 0) {
-            std::string interp(segments[i].p_filesz, '\0');
-            file.clear();
-            file.seekg(segments[i].p_offset, std::ios::beg);
-            file.read(interp.data(), segments[i].p_filesz);
-            if (file.gcount() == static_cast<std::streamsize>(segments[i].p_filesz)) {
-                std::cout << "       Interpreter: " << interp.c_str() << '\n';
+        if (segment.p_type == elf::PT_INTERP && segment.p_filesz > 0) {
+            if (segment.p_offset <= reader.size() && segment.p_filesz <= reader.size() - segment.p_offset) {
+                const auto* raw = reader.at(
+                    static_cast<std::size_t>(segment.p_offset),
+                    static_cast<std::size_t>(segment.p_filesz)
+                );
+
+                if (raw != nullptr) {
+                    std::string interpreter(
+                        reinterpret_cast<const char*>(raw),
+                        static_cast<std::size_t>(segment.p_filesz)
+                    );
+                    std::cout << "       Interpreter: " << interpreter.c_str() << '\n';
+                }
             }
         }
     }
 }
 
-void parseSegments(std::ifstream& file, const elf::Elf64_Ehdr& header) {
+template <typename Phdr, typename Dyn>
+void printDynamicLibs(
+    const Reader& reader,
+    const std::vector<Phdr>& segments,
+    elf::ByteOrder order
+) {
+    const Phdr* dynamicSegment = nullptr;
+
+    for (const auto& segment : segments) {
+        if (segment.p_type == elf::PT_DYNAMIC) {
+            dynamicSegment = &segment;
+            break;
+        }
+    }
+
+    if (dynamicSegment == nullptr || dynamicSegment->p_filesz == 0) {
+        std::cout << "Shared libraries: None (statically linked)" << '\n';
+        return;
+    }
+
+    if (dynamicSegment->p_offset > reader.size() ||
+        dynamicSegment->p_filesz > reader.size() - dynamicSegment->p_offset) {
+        std::cerr << "Error: Failed to read PT_DYNAMIC entries" << '\n';
+        return;
+    }
+
+    const auto* dynamicRaw = reader.at(
+        static_cast<std::size_t>(dynamicSegment->p_offset),
+        static_cast<std::size_t>(dynamicSegment->p_filesz)
+    );
+
+    if (dynamicRaw == nullptr) {
+        std::cerr << "Error: Failed to read PT_DYNAMIC entries" << '\n';
+        return;
+    }
+
+    const std::size_t dynamicCount = static_cast<std::size_t>(dynamicSegment->p_filesz) / sizeof(Dyn);
+    elf::Elf64_Addr strtabVaddr = 0;
+    elf::Elf64_Xword strtabSize = 0;
+    elf::Elf64_Xword sonameOffset = 0;
+    std::vector<elf::Elf64_Xword> neededOffsets;
+
+    for (std::size_t i = 0; i < dynamicCount; ++i) {
+        const Dyn entry = elf::readObject<Dyn>(dynamicRaw + i * sizeof(Dyn), order);
+
+        if (entry.d_tag == elf::DT_NULL) {
+            break;
+        } else if (entry.d_tag == elf::DT_STRTAB) {
+            strtabVaddr = static_cast<elf::Elf64_Addr>(entry.d_un.d_ptr);
+        } else if (entry.d_tag == elf::DT_STRSZ) {
+            strtabSize = static_cast<elf::Elf64_Xword>(entry.d_un.d_val);
+        } else if (entry.d_tag == elf::DT_NEEDED) {
+            neededOffsets.push_back(static_cast<elf::Elf64_Xword>(entry.d_un.d_val));
+        } else if (entry.d_tag == elf::DT_SONAME) {
+            sonameOffset = static_cast<elf::Elf64_Xword>(entry.d_un.d_val);
+        }
+    }
+
+    if (neededOffsets.empty() && sonameOffset == 0) {
+        std::cout << "Shared libraries: None" << '\n';
+        return;
+    }
+
+    elf::Elf64_Off strtabOffset = 0;
+    if (!vaddrToOffset(segments, strtabVaddr, strtabOffset) || strtabSize == 0) {
+        std::cerr << "Error: Failed to locate .dynstr table" << '\n';
+        return;
+    }
+
+    if (strtabOffset > reader.size() || strtabSize > reader.size() - strtabOffset) {
+        std::cerr << "Error: Failed to read .dynstr table" << '\n';
+        return;
+    }
+
+    const auto* strtabRaw = reader.at(
+        static_cast<std::size_t>(strtabOffset),
+        static_cast<std::size_t>(strtabSize)
+    );
+
+    if (strtabRaw == nullptr) {
+        std::cerr << "Error: Failed to read .dynstr table" << '\n';
+        return;
+    }
+
+    const std::string dynstr(
+        reinterpret_cast<const char*>(strtabRaw),
+        static_cast<std::size_t>(strtabSize)
+    );
+
+    if (!neededOffsets.empty()) {
+        std::cout << "Shared libraries (.so):" << '\n';
+
+        for (std::size_t i = 0; i < neededOffsets.size(); ++i) {
+            if (neededOffsets[i] < dynstr.size()) {
+                std::cout << "  [" << std::setw(2) << i << "] " << dynstr.c_str() + neededOffsets[i] << '\n';
+            }
+        }
+    }
+
+    if (sonameOffset != 0 && sonameOffset < dynstr.size()) {
+        std::cout << "Shared object name: " << dynstr.c_str() + sonameOffset << '\n';
+    }
+}
+
+template <typename Ehdr>
+void parseSegments(const Reader& reader, const Ehdr& header, elf::ByteOrder order) {
+    using Phdr = typename elf::ElfTraits<Ehdr>::Phdr;
+    using Dyn  = typename elf::ElfTraits<Ehdr>::Dyn;
+
     if (!checkSegments(header.e_phnum, header.e_phoff)) {
         std::cerr << "Error: Didn't find any segments" << '\n';
         return;
@@ -218,12 +278,31 @@ void parseSegments(std::ifstream& file, const elf::Elf64_Ehdr& header) {
 
     std::cout << "Segments quantity: " << header.e_phnum << '\n';
 
-    std::vector<elf::Elf64_Phdr> segments = readSegmentsHeaders(file, header);
+    const std::vector<Phdr> segments = readProgramHeaders<Phdr>(
+        reader,
+        header.e_phoff,
+        header.e_phnum,
+        header.e_phentsize,
+        order
+    );
+
     if (segments.empty()) {
         std::cerr << "Error: Failed to read program headers" << '\n';
         return;
     }
 
-    printSegments(file, segments);
-    printDynamicLibs(file, segments);
+    printSegments(reader, segments);
+    printDynamicLibs<Phdr, Dyn>(reader, segments, order);
 }
+
+template void parseSegments<elf::Elf32_Ehdr>(
+    const Reader& reader,
+    const elf::Elf32_Ehdr& header,
+    elf::ByteOrder order
+);
+
+template void parseSegments<elf::Elf64_Ehdr>(
+    const Reader& reader,
+    const elf::Elf64_Ehdr& header,
+    elf::ByteOrder order
+);

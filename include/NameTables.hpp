@@ -1,54 +1,52 @@
 #pragma once
 
-#include <iomanip>
-#include <fstream>
+#include <cstddef>
+#include <string>
 #include <vector>
-#include <iostream>
+
 #include "include/Elf.hpp"
+#include "include/Reader.hpp"
 
 bool checkSections(const elf::Elf64_Half e_shnum, const elf::Elf64_Off e_shoff);
 
-std::vector<elf::Elf32_Shdr> readSectionHeaders(
-    std::ifstream& file,
-    const elf::Elf32_Ehdr& header
+template <typename Shdr>
+std::vector<Shdr> readSectionHeaders(
+    const Reader& reader,
+    elf::Elf64_Off offset,
+    elf::Elf64_Half count,
+    elf::Elf64_Half entrySize,
+    elf::ByteOrder order
 );
 
-std::vector<elf::Elf64_Shdr> readSectionHeaders(
-    std::ifstream& file,
-    const elf::Elf64_Ehdr& header
+template <typename Shdr>
+std::string readStringTable(
+    const Reader& reader,
+    const std::vector<Shdr>& sections,
+    std::size_t index,
+    elf::ByteOrder order
 );
 
-std::vector<char> readStringTable(
-    std::ifstream& file,
-    const std::vector<elf::Elf32_Shdr>& sections,
-    elf::Elf32_Half strtabIndex
-);
+template <typename Shdr>
+void printSectionsNames(const std::vector<Shdr>& sections, const std::string& shstrtab);
 
-std::vector<char> readStringTable(
-    std::ifstream& file,
-    const std::vector<elf::Elf64_Shdr>& sections,
-    elf::Elf64_Half strtabIndex
-);
-
-void printSectionsNames(
-    const std::vector<elf::Elf32_Shdr>& sections,
-    const std::vector<char>& shstrtab
-);
-
-void printSectionsNames(
-    const std::vector<elf::Elf64_Shdr>& sections,
-    const std::vector<char>& shstrtab
-);
-
+template <typename Shdr, typename Sym>
 void printFunctionsNames(
-    std::ifstream& file,
-    const std::vector<elf::Elf32_Shdr>& sections
+    const Reader& reader,
+    const std::vector<Shdr>& sections,
+    elf::ByteOrder order
 );
 
-void printFunctionsNames(
-    std::ifstream& file,
-    const std::vector<elf::Elf64_Shdr>& sections
+template <typename Ehdr>
+void parseSections(const Reader& reader, const Ehdr& header, elf::ByteOrder order);
+
+extern template void parseSections<elf::Elf32_Ehdr>(
+    const Reader& reader,
+    const elf::Elf32_Ehdr& header,
+    elf::ByteOrder order
 );
 
-void parseSections(std::ifstream& file, const elf::Elf32_Ehdr& header);
-void parseSections(std::ifstream& file, const elf::Elf64_Ehdr& header);
+extern template void parseSections<elf::Elf64_Ehdr>(
+    const Reader& reader,
+    const elf::Elf64_Ehdr& header,
+    elf::ByteOrder order
+);

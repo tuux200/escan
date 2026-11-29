@@ -1,8 +1,9 @@
 #include <iomanip>
-#include <fstream>
-#include <vector>
 #include <iostream>
+
 #include "include/Elf.hpp"
+#include "include/ElfParse.hpp"
+#include "include/Reader.hpp"
 
 bool checkMAGIC(const unsigned char ident[elf::EI_NIDENT]) {
     return ident[elf::EI_MAG0] == elf::ELFMAG0 &&
@@ -13,7 +14,7 @@ bool checkMAGIC(const unsigned char ident[elf::EI_NIDENT]) {
 
 void printMAGIC(const unsigned char ident[elf::EI_NIDENT]) {
     std::cout << "Magic: ";
-    std::cout << std::hex << static_cast<int>(ident[elf::EI_MAG0]) << " " << std::dec;
+    std::cout << std::hex << static_cast<int>(ident[elf::EI_MAG0]) << std::dec << " ";
     std::cout << ident[elf::EI_MAG1] << " ";
     std::cout << ident[elf::EI_MAG2] << " ";
     std::cout << ident[elf::EI_MAG3] << '\n';
@@ -39,7 +40,8 @@ void printDATA(const unsigned char e_ident[elf::EI_NIDENT]) {
     }
 }
 
-void printENTRY(const elf::Elf64_Addr e_entry) {
+template <typename Addr>
+void printENTRY(const Addr e_entry) {
     std::cout << "Entry point address: 0x" << std::hex << e_entry << std::dec << '\n';
 }
 
@@ -99,7 +101,8 @@ void printARCH(const elf::Elf64_Half e_machine) {
     }
 }
 
-void printHeaderLayout(const elf::Elf64_Ehdr& header) {
+template <typename Ehdr>
+void printHeaderLayout(const Ehdr& header) {
     std::cout << "Start of program headers: " << header.e_phoff << " (bytes into file)" << '\n';
     std::cout << "Start of section headers: " << header.e_shoff << " (bytes into file)" << '\n';
     std::cout << "Flags: 0x" << std::hex << header.e_flags << std::dec << '\n';
@@ -111,27 +114,41 @@ void printHeaderLayout(const elf::Elf64_Ehdr& header) {
     std::cout << "Section header string table index: " << header.e_shstrndx << '\n';
 }
 
-void readElf(std::ifstream& file) {
-    elf::Elf64_Ehdr header{};
-    file.read(reinterpret_cast<char*>(&header), sizeof(header));
+template <typename Ehdr>
+void readElf(const Reader& reader, const Ehdr& header, elf::ByteOrder order) {
+    (void)reader;
+    (void)order;
 
-    if (file.gcount() != sizeof(header)) {
-        std::cerr << "Error: File is too small for ELF header" << '\n';
-        return;
-    }
-
-    if (checkMAGIC(header.e_ident)) {
-        printMAGIC(header.e_ident);
-        printCLASS(header.e_ident);
-        printDATA(header.e_ident);
-        printElfVersion(header.e_version);
-        printOS(header.e_ident);
-        printElfType(header.e_type);
-        printARCH(header.e_machine);
-        printENTRY(header.e_entry);
-        printHeaderLayout(header);
-    } else {
+    if (!checkMAGIC(header.e_ident)) {
         std::cerr << "Error: Not an ELF file" << '\n';
         return;
     }
+
+    printMAGIC(header.e_ident);
+    printCLASS(header.e_ident);
+    printDATA(header.e_ident);
+    printElfVersion(header.e_version);
+    printOS(header.e_ident);
+    printElfType(header.e_type);
+    printARCH(header.e_machine);
+    printENTRY(header.e_entry);
+    printHeaderLayout(header);
 }
+
+template void printENTRY<elf::Elf32_Addr>(const elf::Elf32_Addr e_entry);
+template void printENTRY<elf::Elf64_Addr>(const elf::Elf64_Addr e_entry);
+
+template void printHeaderLayout<elf::Elf32_Ehdr>(const elf::Elf32_Ehdr& header);
+template void printHeaderLayout<elf::Elf64_Ehdr>(const elf::Elf64_Ehdr& header);
+
+template void readElf<elf::Elf32_Ehdr>(
+    const Reader& reader,
+    const elf::Elf32_Ehdr& header,
+    elf::ByteOrder order
+);
+
+template void readElf<elf::Elf64_Ehdr>(
+    const Reader& reader,
+    const elf::Elf64_Ehdr& header,
+    elf::ByteOrder order
+);

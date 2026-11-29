@@ -6,13 +6,11 @@
 
 [![C++20](https://img.shields.io/badge/C%2B%2B-20-00599C?logo=cplusplus&logoColor=white)](https://isocpp.org/)
 [![CMake](https://img.shields.io/badge/CMake-3.20%2B-064F8C?logo=cmake&logoColor=white)](https://cmake.org/)
-[![FTXUI](https://img.shields.io/badge/UI-FTXUI-2E8B57)](https://github.com/ArthurSonzogni/FTXUI)
-[![yaml-cpp](https://img.shields.io/badge/config-yaml--cpp-E3780C?logo=yaml&logoColor=white)](https://github.com/jbeder/yaml-cpp)
 [![Linux](https://img.shields.io/badge/platform-Linux-FCC624?logo=linux&logoColor=black)](https://www.kernel.org/)
 [![macOS](https://img.shields.io/badge/platform-macOS-000000?logo=apple&logoColor=white)](https://www.apple.com/macos/)
 [![Windows](https://img.shields.io/badge/platform-Windows-0078D6?logo=windows&logoColor=white)](https://www.microsoft.com/windows/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](../LICENSE)
-[![Version](https://img.shields.io/badge/version-1.0.0-blue.svg)](https://github.com/tuux200/escan/releases)
+[![Version](https://img.shields.io/badge/version-1.1.0-blue.svg)](https://github.com/tuux200/escan/releases)
 
 **English** | [Русский](../ru/README.md)
 
@@ -25,37 +23,38 @@
 3. [Requirements](#3-requirements)
 4. [Build](#4-build)
 5. [Usage](#5-usage)
-6. [Configuration](#6-configuration)
-7. [Project structure](#7-project-structure)
-8. [License](#8-license)
+6. [Project structure](#6-project-structure)
+7. [License](#7-license)
 
 ## 1. About project
 
 `escan` is a command line tool for reading and analysing ELF object files —
 executables, shared libraries (`.so` / `.dylib` / `.dll`) and relocatable
-objects (`.o`). It covers the everyday tasks of GNU `readelf`, but ships as a
-single portable binary with a clean, framed terminal output.
+objects (`.o`). It covers the everyday tasks of GNU `readelf` with a single
+portable binary.
 
 Unlike `readelf`, `escan`:
 
 - reads **ELF32 and ELF64** with one build, no `-m` variants and no host
   architecture assumptions;
+- handles both **little-endian and big-endian** files, regardless of the host
+  byte order;
 - works out of the box on **Linux, macOS and Windows** — the same CMake
   project builds everywhere;
-- renders every report inside a **thin coloured frame** in the terminal, with
-  the colour taken from a YAML config;
+- maps every file with `mmap` (`MapViewOfFile` on Windows) and never copies
+  file contents into `std::ifstream` buffers;
 - demangles C++ symbol names, so `Foo::bar()` is printed instead of
   `_ZN3Foo3barEv`;
-- stays dependency light: only `FTXUI`, `yaml-cpp` and the C++ standard
-  library.
+- has **no third-party dependencies** — only the C++ standard library and the
+  platform mapping API.
 
 ## 2. Features
 
 | Flag | Report |
 | ---- | ------ |
-| `-A` | ELF header analysis: magic, class, data encoding, version, OS/ABI, type, machine, entry point and header layout |
-| `-S` | Section table and name tables (demangled function and symbol names) |
-| `-P` | Program segments, segment flags and shared object dependencies (`DT_NEEDED`, `DT_SONAME`) |
+| `-A`, `--analysis` | ELF header analysis: magic, class, data encoding, version, OS/ABI, type, machine, entry point and header layout |
+| `-S`, `--sections` | Section table and name tables (demangled function and symbol names) |
+| `-P`, `--segments` | Program segments, segment flags and shared object dependencies (`DT_NEEDED`, `DT_SONAME`) |
 | `-h`, `--help` | Usage summary |
 | `--version` | Version string |
 
@@ -63,9 +62,11 @@ Additional capabilities:
 
 - automatic ELF class detection (`ELFCLASS32` / `ELFCLASS64`) and dispatch to
   the matching parser;
+- automatic byte-order detection (`ELFDATA2LSB` / `ELFDATA2MSB`) with
+  endian-aware field decoding;
 - segment address to file offset resolution for dynamic string tables;
 - graceful reporting of stripped and static binaries;
-- colour configuration through `escan.yaml` without recompiling.
+- combined short flags such as `-ASP`.
 
 ## 3. Requirements
 
@@ -73,8 +74,7 @@ Additional capabilities:
 | --------- | ------- |
 | CMake | 3.20 or newer |
 | C++ compiler | GCC 10+, Clang 12+, MSVC 2019+ (C++20) |
-| yaml-cpp | optional — fetched automatically when not installed |
-| Network | required on the first configure step to fetch `FTXUI` |
+| Third-party libraries | none |
 
 ## 4. Build
 
@@ -87,8 +87,7 @@ cmake --build build -j
 
 The resulting binary is `build/escan` (`build\escan.exe` on Windows).
 
-The first configure downloads `FTXUI` and, if the system `yaml-cpp` is
-missing, `yaml-cpp` as well. Later builds work offline.
+The build is fully offline: nothing is downloaded during configuration.
 
 ## 5. Usage
 
@@ -100,87 +99,85 @@ escan [options] <file>
 
 | Option | Description |
 | ------ | ----------- |
-| `-A` | ELF header analysis |
-| `-S` | Sections and name tables |
-| `-P` | Segments and shared objects |
+| `-A`, `--analysis` | ELF header analysis |
+| `-S`, `--sections` | Sections and name tables |
+| `-P`, `--segments` | Segments and shared objects |
 | `-h`, `--help` | Show help |
 | `--version` | Show version |
 
-Flags may be combined in any order.
+Flags may be combined in any order or packed together (`-ASP`). When no report
+flag is given, `-A` is used.
 
 ### Examples
 
 ```sh
 escan -A /bin/ls          # header analysis
-escan -S /bin/ls          # sections and function names, no frame
+escan -S /bin/ls          # sections and function names
 escan -P /bin/ls          # segments and .so dependencies
 escan -A -S -P ./a.out    # everything at once
+escan -ASP ./a.out        # packed form
 escan --version
 ```
+
+### Shell integration
+
+Source the bundled `bashrc` to run `escan` as a normal command:
+
+```sh
+source ./bashrc
+escan -A /bin/ls
+```
+
+To enable it permanently, add the `source` line to your `~/.bashrc`.
 
 Sample `-A` report:
 
 ```
-┌──────────────────────────────────────────────────┐
-│ELF analysis                                      │
-│Magic: 7f E L F                                   │
-│Class: ELF64                                      │
-│Data: 2's complement, little endian               │
-│Version: 1 (current)                              │
-│OS/ABI: UNIX - GNU                                │
-│Type: DYN (Shared object file / PIE)              │
-│Machine: AMD x86-64                               │
-│Entry point address: 0x10d70                      │
-│Start of program headers: 64 (bytes into file)    │
-│Start of section headers: 381504 (bytes into file)│
-│Flags: 0x0                                        │
-│Size of this header: 64 (bytes)                   │
-│Size of program headers: 56 (bytes)               │
-│Number of program headers: 15                     │
-│Size of section headers: 64 (bytes)               │
-│Number of section headers: 33                     │
-│Section header string table index: 32             │
-└──────────────────────────────────────────────────┘
+Magic: 7f E L F
+Class: ELF64
+Data: 2's complement, little endian
+Version: 1 (current)
+OS/ABI: UNIX - System V
+Type: DYN (Shared object file / PIE)
+Machine: AMD x86-64
+Entry point address: 0x6d30
+Start of program headers: 64 (bytes into file)
+Start of section headers: 140328 (bytes into file)
+Flags: 0x0
+Size of this header: 64 (bytes)
+Size of program headers: 56 (bytes)
+Number of program headers: 13
+Size of section headers: 64 (bytes)
+Number of section headers: 31
+Section header string table index: 30
 ```
 
-## 6. Configuration
-
-The report frame colour is read from `escan.yaml` in the current working
-directory:
-
-```yaml
-color: "#94ebff"
-```
-
-Any `#RRGGBB` value is accepted. When the file is absent or the key is
-missing, the default `#94ebff` is used.
-
-## 7. Project structure
+## 6. Project structure
 
 ```
 escan/
-├── CMakeLists.txt          portable build, FTXUI + yaml-cpp
-├── escan.yaml              frame colour configuration
+├── CMakeLists.txt          portable build, no third-party dependencies
+├── bashrc                  shell function for the escan command
 ├── include/
-│   ├── Elf.hpp             ELF32 / ELF64 structures and constants
+│   ├── Elf.hpp             ELF32 / ELF64 structures, constants and endian helpers
 │   ├── ElfParse.hpp        header analysis API
 │   ├── NameTables.hpp      sections and name tables API
 │   ├── ParseSegments.hpp   segments and dynamic section API
-│   ├── UI.hpp              FTXUI frame rendering
+│   ├── Reader.hpp          cross-platform mmap reader
 │   └── Cli.hpp             command line entry point
 └── src/
     ├── ElfParse.cpp        -A report
     ├── NameTables.cpp      -S report
     ├── ParseSegments.cpp   -P report
-    ├── UI.cpp              frame rendering and YAML colour
+    ├── Reader.cpp          mmap / MapViewOfFile implementation
     ├── cli.cpp             option parsing and dispatch
     └── main.cpp
 ```
 
-The code is deliberately procedural: free functions and plain structs, no
-class hierarchies.
+The code is deliberately procedural: free functions, plain structs and
+templates over the 32-bit and 64-bit ELF layouts.
 
-## 8. License
+## 7. License
 
 Released under the [MIT License](../LICENSE).
 

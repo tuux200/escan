@@ -1,33 +1,50 @@
 #pragma once
 
-#include <fstream>
+#include <cstddef>
 #include <vector>
+
 #include "include/Elf.hpp"
+#include "include/Reader.hpp"
 
-bool checkSegmetns(const elf::Elf64_Half e_phnum, const elf::Elf64_Off e_phoff);
+bool checkSegments(const elf::Elf64_Half e_phnum, const elf::Elf64_Off e_phoff);
 
-std::vector<elf::Elf32_Phdr> readProgramHeaders(
-    std::ifstream& file,
-    const elf::Elf32_Ehdr& header
+template <typename Phdr>
+std::vector<Phdr> readProgramHeaders(
+    const Reader& reader,
+    elf::Elf64_Off offset,
+    elf::Elf64_Half count,
+    elf::Elf64_Half entrySize,
+    elf::ByteOrder order
 );
 
-std::vector<elf::Elf64_Phdr> readProgramHeaders(
-    std::ifstream& file,
-    const elf::Elf64_Ehdr& header
+template <typename Phdr>
+bool vaddrToOffset(
+    const std::vector<Phdr>& segments,
+    elf::Elf64_Addr vaddr,
+    elf::Elf64_Off& offset
 );
 
-void printSegments(const std::vector<elf::Elf32_Phdr>& segments);
-void printSegments(const std::vector<elf::Elf64_Phdr>& segments);
+template <typename Phdr>
+void printSegments(const Reader& reader, const std::vector<Phdr>& segments);
 
-void printSharedObjects(
-    std::ifstream& file,
-    const std::vector<elf::Elf32_Phdr>& segments
+template <typename Phdr, typename Dyn>
+void printDynamicLibs(
+    const Reader& reader,
+    const std::vector<Phdr>& segments,
+    elf::ByteOrder order
 );
 
-void printSharedObjects(
-    std::ifstream& file,
-    const std::vector<elf::Elf64_Phdr>& segments
+template <typename Ehdr>
+void parseSegments(const Reader& reader, const Ehdr& header, elf::ByteOrder order);
+
+extern template void parseSegments<elf::Elf32_Ehdr>(
+    const Reader& reader,
+    const elf::Elf32_Ehdr& header,
+    elf::ByteOrder order
 );
 
-void parseSegments(std::ifstream& file, const elf::Elf32_Ehdr& header);
-void parseSegments(std::ifstream& file, const elf::Elf64_Ehdr& header);
+extern template void parseSegments<elf::Elf64_Ehdr>(
+    const Reader& reader,
+    const elf::Elf64_Ehdr& header,
+    elf::ByteOrder order
+);
