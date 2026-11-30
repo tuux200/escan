@@ -4,39 +4,104 @@
 #include <string>
 
 #include "include/Cli.hpp"
+#include "include/Dynamic.hpp"
 #include "include/Elf.hpp"
 #include "include/ElfParse.hpp"
 #include "include/NameTables.hpp"
+#include "include/Notes.hpp"
 #include "include/ParseSegments.hpp"
 #include "include/Reader.hpp"
+#include "include/Relocations.hpp"
+#include "include/SectionMap.hpp"
+#include "include/Versions.hpp"
 
-static const char* ESCAN_VERSION = "1.1.0";
+static const char* ESCAN_VERSION = "1.2.0";
+
+struct ReportOptions {
+    bool analysis = false;
+    bool sections = false;
+    bool segments = false;
+    bool notes = false;
+    bool dynamic = false;
+    bool relocations = false;
+    bool versions = false;
+    bool sectionMap = false;
+};
+
+static bool hasReport(const ReportOptions& options) {
+    return options.analysis ||
+           options.sections ||
+           options.segments ||
+           options.notes ||
+           options.dynamic ||
+           options.relocations ||
+           options.versions ||
+           options.sectionMap;
+}
+
+static void enableEverything(ReportOptions& options) {
+    options.analysis = true;
+    options.sections = true;
+    options.segments = true;
+}
+
+static void enableAll(ReportOptions& options) {
+    enableEverything(options);
+    options.notes = true;
+    options.dynamic = true;
+    options.relocations = true;
+    options.versions = true;
+    options.sectionMap = true;
+}
 
 static void printUsage(const char* program) {
     std::cout << "Usage: " << program << " [options] <file>" << '\n';
     std::cout << "Options:" << '\n';
-    std::cout << "  -A, --analysis   ELF header analysis" << '\n';
-    std::cout << "  -S, --sections   sections and name tables" << '\n';
-    std::cout << "  -P, --segments   segments and shared objects" << '\n';
-    std::cout << "  --version        show version" << '\n';
-    std::cout << "  -h, --help       show this help" << '\n';
+    std::cout << "  -A, --analysis     ELF header analysis" << '\n';
+    std::cout << "  -S, --sections     sections and name tables" << '\n';
+    std::cout << "  -P, --segments     program segments" << '\n';
+    std::cout << "  -n, --notes        notes and GNU properties" << '\n';
+    std::cout << "  -d, --dynamic      dynamic section" << '\n';
+    std::cout << "  -r, --relocations  relocation sections" << '\n';
+    std::cout << "  -V, --versions     symbol version information" << '\n';
+    std::cout << "  -t, --section-map  section to segment mapping" << '\n';
+    std::cout << "  -e, --everything   header, sections and segments" << '\n';
+    std::cout << "  -a, --all          every report" << '\n';
+    std::cout << "  --version          show version" << '\n';
+    std::cout << "  -h, --help         show this help" << '\n';
 }
 
-static bool applyShortFlag(
-    char flag,
-    bool& analysis,
-    bool& sections,
-    bool& segments
-) {
+static bool applyShortFlag(char flag, ReportOptions& options) {
     switch (flag) {
         case 'A':
-            analysis = true;
+            options.analysis = true;
             return true;
         case 'S':
-            sections = true;
+            options.sections = true;
             return true;
         case 'P':
-            segments = true;
+            options.segments = true;
+            return true;
+        case 'n':
+            options.notes = true;
+            return true;
+        case 'd':
+            options.dynamic = true;
+            return true;
+        case 'r':
+            options.relocations = true;
+            return true;
+        case 'V':
+            options.versions = true;
+            return true;
+        case 't':
+            options.sectionMap = true;
+            return true;
+        case 'e':
+            enableEverything(options);
+            return true;
+        case 'a':
+            enableAll(options);
             return true;
         default:
             return false;
@@ -58,9 +123,7 @@ template <typename Ehdr>
 static int runReport(
     const Reader& reader,
     elf::ByteOrder order,
-    bool analysis,
-    bool sections,
-    bool segments
+    const ReportOptions& options
 ) {
     Ehdr header{};
 
@@ -69,25 +132,43 @@ static int runReport(
         return 1;
     }
 
-    if (analysis) {
+    if (options.analysis) {
         readElf(reader, header, order);
     }
 
-    if (sections) {
+    if (options.sections) {
         parseSections(reader, header, order);
     }
 
-    if (segments) {
+    if (options.segments) {
         parseSegments(reader, header, order);
+    }
+
+    if (options.notes) {
+        parseNotes(reader, header, order);
+    }
+
+    if (options.dynamic) {
+        parseDynamic(reader, header, order);
+    }
+
+    if (options.relocations) {
+        parseRelocations(reader, header, order);
+    }
+
+    if (options.versions) {
+        parseVersions(reader, header, order);
+    }
+
+    if (options.sectionMap) {
+        parseSectionMap(reader, header, order);
     }
 
     return 0;
 }
 
 int runCli(int argc, char** argv) {
-    bool analysis = false;
-    bool sections = false;
-    bool segments = false;
+    ReportOptions options;
     std::string path;
 
     for (int i = 1; i < argc; ++i) {
@@ -100,14 +181,28 @@ int runCli(int argc, char** argv) {
             printUsage(argv[0]);
             return 0;
         } else if (argument == "--analysis") {
-            analysis = true;
+            options.analysis = true;
         } else if (argument == "--sections") {
-            sections = true;
+            options.sections = true;
         } else if (argument == "--segments") {
-            segments = true;
+            options.segments = true;
+        } else if (argument == "--notes") {
+            options.notes = true;
+        } else if (argument == "--dynamic") {
+            options.dynamic = true;
+        } else if (argument == "--relocations") {
+            options.relocations = true;
+        } else if (argument == "--versions") {
+            options.versions = true;
+        } else if (argument == "--section-map") {
+            options.sectionMap = true;
+        } else if (argument == "--everything") {
+            enableEverything(options);
+        } else if (argument == "--all") {
+            enableAll(options);
         } else if (argument.size() > 1 && argument[0] == '-' && argument[1] != '-') {
             for (std::size_t j = 1; j < argument.size(); ++j) {
-                if (!applyShortFlag(argument[j], analysis, sections, segments)) {
+                if (!applyShortFlag(argument[j], options)) {
                     std::cerr << "Unknown option: -" << argument[j] << '\n';
                     printUsage(argv[0]);
                     return 1;
@@ -130,8 +225,8 @@ int runCli(int argc, char** argv) {
         return 1;
     }
 
-    if (!analysis && !sections && !segments) {
-        analysis = true;
+    if (!hasReport(options)) {
+        options.analysis = true;
     }
 
     try {
@@ -160,11 +255,11 @@ int runCli(int argc, char** argv) {
         }
 
         if (ident[elf::EI_CLASS] == elf::ELFCLASS32) {
-            return runReport<elf::Elf32_Ehdr>(reader, order, analysis, sections, segments);
+            return runReport<elf::Elf32_Ehdr>(reader, order, options);
         }
 
         if (ident[elf::EI_CLASS] == elf::ELFCLASS64) {
-            return runReport<elf::Elf64_Ehdr>(reader, order, analysis, sections, segments);
+            return runReport<elf::Elf64_Ehdr>(reader, order, options);
         }
 
         std::cerr << "Error: Unsupported ELF class" << '\n';

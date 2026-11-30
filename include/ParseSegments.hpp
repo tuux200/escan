@@ -37,6 +37,46 @@ void printDynamicLibs(
 template <typename Ehdr>
 void parseSegments(const Reader& reader, const Ehdr& header, elf::ByteOrder order);
 
+extern template std::vector<elf::Elf32_Phdr> readProgramHeaders<elf::Elf32_Phdr>(
+    const Reader& reader,
+    elf::Elf64_Off offset,
+    elf::Elf64_Half count,
+    elf::Elf64_Half entrySize,
+    elf::ByteOrder order
+);
+
+extern template std::vector<elf::Elf64_Phdr> readProgramHeaders<elf::Elf64_Phdr>(
+    const Reader& reader,
+    elf::Elf64_Off offset,
+    elf::Elf64_Half count,
+    elf::Elf64_Half entrySize,
+    elf::ByteOrder order
+);
+
+extern template bool vaddrToOffset<elf::Elf32_Phdr>(
+    const std::vector<elf::Elf32_Phdr>& segments,
+    elf::Elf64_Addr vaddr,
+    elf::Elf64_Off& offset
+);
+
+extern template bool vaddrToOffset<elf::Elf64_Phdr>(
+    const std::vector<elf::Elf64_Phdr>& segments,
+    elf::Elf64_Addr vaddr,
+    elf::Elf64_Off& offset
+);
+
+extern template void printDynamicLibs<elf::Elf32_Phdr, elf::Elf32_Dyn>(
+    const Reader& reader,
+    const std::vector<elf::Elf32_Phdr>& segments,
+    elf::ByteOrder order
+);
+
+extern template void printDynamicLibs<elf::Elf64_Phdr, elf::Elf64_Dyn>(
+    const Reader& reader,
+    const std::vector<elf::Elf64_Phdr>& segments,
+    elf::ByteOrder order
+);
+
 extern template void parseSegments<elf::Elf32_Ehdr>(
     const Reader& reader,
     const elf::Elf32_Ehdr& header,

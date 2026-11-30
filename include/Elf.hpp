@@ -162,6 +162,15 @@ constexpr Elf64_Word SHT_FINI_ARRAY    = 15;
 constexpr Elf64_Word SHT_PREINIT_ARRAY = 16;
 constexpr Elf64_Word SHT_GROUP         = 17;
 constexpr Elf64_Word SHT_SYMTAB_SHNDX  = 18;
+constexpr Elf64_Word SHT_RELR          = 19;
+constexpr Elf64_Word SHT_GNU_SFRAME     = 0x6ffffff4;
+constexpr Elf64_Word SHT_GNU_ATTRIBUTES = 0x6ffffff5;
+constexpr Elf64_Word SHT_GNU_HASH       = 0x6ffffff6;
+constexpr Elf64_Word SHT_GNU_LIBLIST    = 0x6ffffff7;
+constexpr Elf64_Word SHT_CHECKSUM       = 0x6ffffff8;
+constexpr Elf64_Word SHT_GNU_verdef     = 0x6ffffffd;
+constexpr Elf64_Word SHT_GNU_verneed    = 0x6ffffffe;
+constexpr Elf64_Word SHT_GNU_versym     = 0x6fffffff;
 
 constexpr Elf64_Xword SHF_WRITE     = (1 << 0);
 constexpr Elf64_Xword SHF_ALLOC     = (1 << 1);
@@ -169,7 +178,12 @@ constexpr Elf64_Xword SHF_EXECINSTR = (1 << 2);
 constexpr Elf64_Xword SHF_MERGE     = (1 << 4);
 constexpr Elf64_Xword SHF_STRINGS   = (1 << 5);
 constexpr Elf64_Xword SHF_INFO_LINK = (1 << 6);
+constexpr Elf64_Xword SHF_LINK_ORDER = (1 << 7);
+constexpr Elf64_Xword SHF_OS_NONCONFORMING = (1 << 8);
+constexpr Elf64_Xword SHF_GROUP     = (1 << 9);
 constexpr Elf64_Xword SHF_TLS       = (1 << 10);
+constexpr Elf64_Xword SHF_COMPRESSED = (1 << 11);
+constexpr Elf64_Xword SHF_EXCLUDE   = (1ull << 31);
 
 struct Elf32_Sym {
     Elf32_Word    st_name;
@@ -246,6 +260,7 @@ constexpr Elf64_Word PT_GNU_EH_FRAME = 0x6474e550;
 constexpr Elf64_Word PT_GNU_STACK    = 0x6474e551;
 constexpr Elf64_Word PT_GNU_RELRO    = 0x6474e552;
 constexpr Elf64_Word PT_GNU_PROPERTY = 0x6474e553;
+constexpr Elf64_Word PT_GNU_SFRAME   = 0x6474e554;
 
 constexpr Elf64_Word PF_X = (1 << 0);
 constexpr Elf64_Word PF_W = (1 << 1);
@@ -267,20 +282,250 @@ struct Elf64_Dyn {
     } d_un;
 };
 
-constexpr Elf64_Sxword DT_NULL     = 0;
-constexpr Elf64_Sxword DT_NEEDED   = 1;
-constexpr Elf64_Sxword DT_PLTRELSZ = 2;
-constexpr Elf64_Sxword DT_PLTGOT   = 3;
-constexpr Elf64_Sxword DT_HASH     = 4;
-constexpr Elf64_Sxword DT_STRTAB   = 5;
-constexpr Elf64_Sxword DT_SYMTAB   = 6;
-constexpr Elf64_Sxword DT_STRSZ    = 10;
-constexpr Elf64_Sxword DT_SYMENT   = 11;
-constexpr Elf64_Sxword DT_INIT     = 12;
-constexpr Elf64_Sxword DT_FINI     = 13;
-constexpr Elf64_Sxword DT_SONAME   = 14;
-constexpr Elf64_Sxword DT_RPATH    = 15;
-constexpr Elf64_Sxword DT_RUNPATH  = 29;
+constexpr Elf64_Sxword DT_NULL            = 0;
+constexpr Elf64_Sxword DT_NEEDED          = 1;
+constexpr Elf64_Sxword DT_PLTRELSZ        = 2;
+constexpr Elf64_Sxword DT_PLTGOT          = 3;
+constexpr Elf64_Sxword DT_HASH            = 4;
+constexpr Elf64_Sxword DT_STRTAB          = 5;
+constexpr Elf64_Sxword DT_SYMTAB          = 6;
+constexpr Elf64_Sxword DT_RELA            = 7;
+constexpr Elf64_Sxword DT_RELASZ          = 8;
+constexpr Elf64_Sxword DT_RELAENT         = 9;
+constexpr Elf64_Sxword DT_STRSZ           = 10;
+constexpr Elf64_Sxword DT_SYMENT          = 11;
+constexpr Elf64_Sxword DT_INIT            = 12;
+constexpr Elf64_Sxword DT_FINI            = 13;
+constexpr Elf64_Sxword DT_SONAME          = 14;
+constexpr Elf64_Sxword DT_RPATH           = 15;
+constexpr Elf64_Sxword DT_SYMBOLIC        = 16;
+constexpr Elf64_Sxword DT_REL             = 17;
+constexpr Elf64_Sxword DT_RELSZ           = 18;
+constexpr Elf64_Sxword DT_RELENT          = 19;
+constexpr Elf64_Sxword DT_PLTREL          = 20;
+constexpr Elf64_Sxword DT_DEBUG           = 21;
+constexpr Elf64_Sxword DT_TEXTREL         = 22;
+constexpr Elf64_Sxword DT_JMPREL          = 23;
+constexpr Elf64_Sxword DT_BIND_NOW        = 24;
+constexpr Elf64_Sxword DT_INIT_ARRAY      = 25;
+constexpr Elf64_Sxword DT_FINI_ARRAY      = 26;
+constexpr Elf64_Sxword DT_INIT_ARRAYSZ    = 27;
+constexpr Elf64_Sxword DT_FINI_ARRAYSZ    = 28;
+constexpr Elf64_Sxword DT_RUNPATH         = 29;
+constexpr Elf64_Sxword DT_FLAGS           = 30;
+constexpr Elf64_Sxword DT_RELACOUNT       = 0x6ffffff9;
+constexpr Elf64_Sxword DT_RELCOUNT        = 0x6ffffffa;
+constexpr Elf64_Sxword DT_FLAGS_1         = 0x6ffffffb;
+constexpr Elf64_Sxword DT_PREINIT_ARRAY   = 32;
+constexpr Elf64_Sxword DT_PREINIT_ARRAYSZ = 33;
+constexpr Elf64_Sxword DT_SYMTAB_SHNDX    = 34;
+constexpr Elf64_Sxword DT_RELRSZ          = 35;
+constexpr Elf64_Sxword DT_RELR            = 36;
+constexpr Elf64_Sxword DT_RELRENT         = 37;
+constexpr Elf64_Sxword DT_GNU_HASH        = 0x6ffffef5;
+constexpr Elf64_Sxword DT_VERSYM          = 0x6ffffff0;
+constexpr Elf64_Sxword DT_VERDEF          = 0x6ffffffc;
+constexpr Elf64_Sxword DT_VERDEFNUM       = 0x6ffffffd;
+constexpr Elf64_Sxword DT_VERNEED         = 0x6ffffffe;
+constexpr Elf64_Sxword DT_VERNEEDNUM      = 0x6fffffff;
+
+constexpr Elf64_Xword DF_ORIGIN     = 0x00000001;
+constexpr Elf64_Xword DF_SYMBOLIC   = 0x00000002;
+constexpr Elf64_Xword DF_TEXTREL    = 0x00000004;
+constexpr Elf64_Xword DF_BIND_NOW   = 0x00000008;
+constexpr Elf64_Xword DF_STATIC_TLS = 0x00000010;
+
+constexpr Elf64_Xword DF_1_NOW        = 0x00000001;
+constexpr Elf64_Xword DF_1_GLOBAL     = 0x00000002;
+constexpr Elf64_Xword DF_1_GROUP      = 0x00000004;
+constexpr Elf64_Xword DF_1_NODELETE   = 0x00000008;
+constexpr Elf64_Xword DF_1_LOADFLTR   = 0x00000010;
+constexpr Elf64_Xword DF_1_INITFIRST  = 0x00000020;
+constexpr Elf64_Xword DF_1_NOOPEN     = 0x00000040;
+constexpr Elf64_Xword DF_1_ORIGIN     = 0x00000080;
+constexpr Elf64_Xword DF_1_DIRECT     = 0x00000100;
+constexpr Elf64_Xword DF_1_TRANS      = 0x00000200;
+constexpr Elf64_Xword DF_1_INTERPOSE  = 0x00000400;
+constexpr Elf64_Xword DF_1_NODEFLIB   = 0x00000800;
+constexpr Elf64_Xword DF_1_NODUMP     = 0x00001000;
+constexpr Elf64_Xword DF_1_CONFALT    = 0x00002000;
+constexpr Elf64_Xword DF_1_ENDFILTEE  = 0x00004000;
+constexpr Elf64_Xword DF_1_DISPRELDNE = 0x00008000;
+constexpr Elf64_Xword DF_1_DISPRELPND = 0x00010000;
+constexpr Elf64_Xword DF_1_NODIRECT   = 0x00020000;
+constexpr Elf64_Xword DF_1_IGNMULDEF  = 0x00040000;
+constexpr Elf64_Xword DF_1_NOKSYMS    = 0x00080000;
+constexpr Elf64_Xword DF_1_NOHDR      = 0x00100000;
+constexpr Elf64_Xword DF_1_EDITED     = 0x00200000;
+constexpr Elf64_Xword DF_1_NORELOC    = 0x00400000;
+constexpr Elf64_Xword DF_1_SYMINTPOSE = 0x00800000;
+constexpr Elf64_Xword DF_1_GLOBAUDIT  = 0x01000000;
+constexpr Elf64_Xword DF_1_SINGLETON  = 0x02000000;
+constexpr Elf64_Xword DF_1_STUB       = 0x04000000;
+constexpr Elf64_Xword DF_1_PIE        = 0x08000000;
+
+constexpr Elf64_Word VER_DEF_NONE    = 0;
+constexpr Elf64_Word VER_DEF_CURRENT = 1;
+constexpr Elf64_Half VER_FLG_BASE    = 0x1;
+constexpr Elf64_Half VER_FLG_WEAK    = 0x2;
+constexpr Elf64_Half VER_FLG_INFO    = 0x4;
+constexpr Elf64_Half VER_NDX_LOCAL   = 0;
+constexpr Elf64_Half VER_NDX_GLOBAL  = 1;
+constexpr Elf64_Half VER_NDX_LORESERVE = 0xff00;
+constexpr Elf64_Half VER_NDX_ELIMINATE = 0xff01;
+constexpr Elf64_Half VER_NDX_HIDDEN  = 0x8000;
+constexpr Elf64_Half VER_NDX_VERSION = 0x7fff;
+
+constexpr Elf64_Word NT_GNU_ABI_TAG         = 1;
+constexpr Elf64_Word NT_GNU_HWCAP           = 2;
+constexpr Elf64_Word NT_GNU_BUILD_ID        = 3;
+constexpr Elf64_Word NT_GNU_GOLD_VERSION    = 4;
+constexpr Elf64_Word NT_GNU_PROPERTY_TYPE_0 = 5;
+
+constexpr Elf64_Word GNU_PROPERTY_STACK_SIZE           = 1;
+constexpr Elf64_Word GNU_PROPERTY_NO_COPY_ON_PROTECTED = 2;
+constexpr Elf64_Word GNU_PROPERTY_LOPROC               = 0xc0000000;
+constexpr Elf64_Word GNU_PROPERTY_HIPROC               = 0xdfffffff;
+constexpr Elf64_Word GNU_PROPERTY_LOUSER               = 0xe0000000;
+constexpr Elf64_Word GNU_PROPERTY_HIUSER               = 0xffffffff;
+constexpr Elf64_Word GNU_PROPERTY_AARCH64_FEATURE_1_AND = 0xc0000000;
+constexpr Elf64_Word GNU_PROPERTY_X86_FEATURE_1_AND     = 0xc0000002;
+constexpr Elf64_Word GNU_PROPERTY_X86_FEATURE_2_NEEDED  = 0xc0008001;
+constexpr Elf64_Word GNU_PROPERTY_X86_ISA_1_NEEDED      = 0xc0008002;
+constexpr Elf64_Word GNU_PROPERTY_X86_FEATURE_2_USED    = 0xc0010001;
+constexpr Elf64_Word GNU_PROPERTY_X86_ISA_1_USED        = 0xc0010002;
+
+constexpr Elf64_Word GNU_PROPERTY_AARCH64_FEATURE_1_BTI = 1;
+constexpr Elf64_Word GNU_PROPERTY_AARCH64_FEATURE_1_PAC = 2;
+constexpr Elf64_Word GNU_PROPERTY_X86_FEATURE_1_IBT      = 1;
+constexpr Elf64_Word GNU_PROPERTY_X86_FEATURE_1_SHSTK    = 2;
+
+constexpr Elf64_Word NT_ABI_TAG_LINUX   = 0;
+constexpr Elf64_Word NT_ABI_TAG_HURD    = 1;
+constexpr Elf64_Word NT_ABI_TAG_SOLARIS = 2;
+constexpr Elf64_Word NT_ABI_TAG_FREEBSD = 3;
+constexpr Elf64_Word NT_ABI_TAG_NETBSD  = 4;
+constexpr Elf64_Word NT_ABI_TAG_SYLLABLE = 5;
+constexpr Elf64_Word NT_ABI_TAG_NACL    = 6;
+
+struct Elf32_Nhdr {
+    Elf32_Word n_namesz;
+    Elf32_Word n_descsz;
+    Elf32_Word n_type;
+};
+
+struct Elf64_Nhdr {
+    Elf64_Word n_namesz;
+    Elf64_Word n_descsz;
+    Elf64_Word n_type;
+};
+
+struct Elf32_Prop {
+    Elf32_Word pr_type;
+    Elf32_Word pr_datasz;
+};
+
+struct Elf64_Prop {
+    Elf64_Word pr_type;
+    Elf64_Word pr_datasz;
+};
+
+struct Elf32_Rel {
+    Elf32_Addr r_offset;
+    Elf32_Word r_info;
+};
+
+struct Elf64_Rel {
+    Elf64_Addr r_offset;
+    Elf64_Xword r_info;
+};
+
+struct Elf32_Rela {
+    Elf32_Addr  r_offset;
+    Elf32_Word  r_info;
+    Elf32_Sword r_addend;
+};
+
+struct Elf64_Rela {
+    Elf64_Addr   r_offset;
+    Elf64_Xword  r_info;
+    Elf64_Sxword r_addend;
+};
+
+struct Elf32_Relr {
+    Elf32_Word r_entry;
+};
+
+struct Elf64_Relr {
+    Elf64_Xword r_entry;
+};
+
+constexpr Elf64_Word getRelSym(Elf32_Word info) { return info >> 8; }
+constexpr Elf64_Word getRelSym(Elf64_Xword info) { return static_cast<Elf64_Word>(info >> 32); }
+constexpr Elf64_Word getRelType(Elf32_Word info) { return info & 0xffu; }
+constexpr Elf64_Word getRelType(Elf64_Xword info) { return static_cast<Elf64_Word>(info & 0xffffffffu); }
+
+struct Elf32_Verdef {
+    Elf32_Half vd_version;
+    Elf32_Half vd_flags;
+    Elf32_Half vd_ndx;
+    Elf32_Half vd_cnt;
+    Elf32_Word vd_hash;
+    Elf32_Word vd_aux;
+    Elf32_Word vd_next;
+};
+
+struct Elf64_Verdef {
+    Elf64_Half vd_version;
+    Elf64_Half vd_flags;
+    Elf64_Half vd_ndx;
+    Elf64_Half vd_cnt;
+    Elf64_Word vd_hash;
+    Elf64_Word vd_aux;
+    Elf64_Word vd_next;
+};
+
+struct Elf32_Verdaux {
+    Elf32_Word vda_name;
+    Elf32_Word vda_next;
+};
+
+struct Elf64_Verdaux {
+    Elf64_Word vda_name;
+    Elf64_Word vda_next;
+};
+
+struct Elf32_Verneed {
+    Elf32_Half vn_version;
+    Elf32_Half vn_cnt;
+    Elf32_Word vn_file;
+    Elf32_Word vn_aux;
+    Elf32_Word vn_next;
+};
+
+struct Elf64_Verneed {
+    Elf64_Half vn_version;
+    Elf64_Half vn_cnt;
+    Elf64_Word vn_file;
+    Elf64_Word vn_aux;
+    Elf64_Word vn_next;
+};
+
+struct Elf32_Vernaux {
+    Elf32_Word vna_hash;
+    Elf32_Half vna_flags;
+    Elf32_Half vna_other;
+    Elf32_Word vna_name;
+    Elf32_Word vna_next;
+};
+
+struct Elf64_Vernaux {
+    Elf64_Word vna_hash;
+    Elf64_Half vna_flags;
+    Elf64_Half vna_other;
+    Elf64_Word vna_name;
+    Elf64_Word vna_next;
+};
 
 enum class ByteOrder {
     Little,
@@ -431,6 +676,145 @@ inline void normalize(Elf64_Dyn& value, ByteOrder order) {
     value.d_un.d_ptr = byteSwap(value.d_un.d_ptr);
 }
 
+inline void normalize(Elf32_Nhdr& value, ByteOrder order) {
+    if (order == hostByteOrder()) return;
+    value.n_namesz = byteSwap(value.n_namesz);
+    value.n_descsz = byteSwap(value.n_descsz);
+    value.n_type   = byteSwap(value.n_type);
+}
+
+inline void normalize(Elf64_Nhdr& value, ByteOrder order) {
+    if (order == hostByteOrder()) return;
+    value.n_namesz = byteSwap(value.n_namesz);
+    value.n_descsz = byteSwap(value.n_descsz);
+    value.n_type   = byteSwap(value.n_type);
+}
+
+inline void normalize(Elf32_Prop& value, ByteOrder order) {
+    if (order == hostByteOrder()) return;
+    value.pr_type   = byteSwap(value.pr_type);
+    value.pr_datasz = byteSwap(value.pr_datasz);
+}
+
+inline void normalize(Elf64_Prop& value, ByteOrder order) {
+    if (order == hostByteOrder()) return;
+    value.pr_type   = byteSwap(value.pr_type);
+    value.pr_datasz = byteSwap(value.pr_datasz);
+}
+
+inline void normalize(Elf32_Rel& value, ByteOrder order) {
+    if (order == hostByteOrder()) return;
+    value.r_offset = byteSwap(value.r_offset);
+    value.r_info   = byteSwap(value.r_info);
+}
+
+inline void normalize(Elf64_Rel& value, ByteOrder order) {
+    if (order == hostByteOrder()) return;
+    value.r_offset = byteSwap(value.r_offset);
+    value.r_info   = byteSwap(value.r_info);
+}
+
+inline void normalize(Elf32_Rela& value, ByteOrder order) {
+    if (order == hostByteOrder()) return;
+    value.r_offset = byteSwap(value.r_offset);
+    value.r_info   = byteSwap(value.r_info);
+    value.r_addend = byteSwap(value.r_addend);
+}
+
+inline void normalize(Elf64_Rela& value, ByteOrder order) {
+    if (order == hostByteOrder()) return;
+    value.r_offset = byteSwap(value.r_offset);
+    value.r_info   = byteSwap(value.r_info);
+    value.r_addend = byteSwap(value.r_addend);
+}
+
+inline void normalize(Elf32_Relr& value, ByteOrder order) {
+    if (order == hostByteOrder()) return;
+    value.r_entry = byteSwap(value.r_entry);
+}
+
+inline void normalize(Elf64_Relr& value, ByteOrder order) {
+    if (order == hostByteOrder()) return;
+    value.r_entry = byteSwap(value.r_entry);
+}
+
+inline void normalize(Elf32_Verdef& value, ByteOrder order) {
+    if (order == hostByteOrder()) return;
+    value.vd_version = byteSwap(value.vd_version);
+    value.vd_flags   = byteSwap(value.vd_flags);
+    value.vd_ndx     = byteSwap(value.vd_ndx);
+    value.vd_cnt     = byteSwap(value.vd_cnt);
+    value.vd_hash    = byteSwap(value.vd_hash);
+    value.vd_aux     = byteSwap(value.vd_aux);
+    value.vd_next    = byteSwap(value.vd_next);
+}
+
+inline void normalize(Elf64_Verdef& value, ByteOrder order) {
+    if (order == hostByteOrder()) return;
+    value.vd_version = byteSwap(value.vd_version);
+    value.vd_flags   = byteSwap(value.vd_flags);
+    value.vd_ndx     = byteSwap(value.vd_ndx);
+    value.vd_cnt     = byteSwap(value.vd_cnt);
+    value.vd_hash    = byteSwap(value.vd_hash);
+    value.vd_aux     = byteSwap(value.vd_aux);
+    value.vd_next    = byteSwap(value.vd_next);
+}
+
+inline void normalize(Elf32_Verdaux& value, ByteOrder order) {
+    if (order == hostByteOrder()) return;
+    value.vda_name = byteSwap(value.vda_name);
+    value.vda_next = byteSwap(value.vda_next);
+}
+
+inline void normalize(Elf64_Verdaux& value, ByteOrder order) {
+    if (order == hostByteOrder()) return;
+    value.vda_name = byteSwap(value.vda_name);
+    value.vda_next = byteSwap(value.vda_next);
+}
+
+inline void normalize(Elf32_Verneed& value, ByteOrder order) {
+    if (order == hostByteOrder()) return;
+    value.vn_version = byteSwap(value.vn_version);
+    value.vn_cnt     = byteSwap(value.vn_cnt);
+    value.vn_file    = byteSwap(value.vn_file);
+    value.vn_aux     = byteSwap(value.vn_aux);
+    value.vn_next    = byteSwap(value.vn_next);
+}
+
+inline void normalize(Elf64_Verneed& value, ByteOrder order) {
+    if (order == hostByteOrder()) return;
+    value.vn_version = byteSwap(value.vn_version);
+    value.vn_cnt     = byteSwap(value.vn_cnt);
+    value.vn_file    = byteSwap(value.vn_file);
+    value.vn_aux     = byteSwap(value.vn_aux);
+    value.vn_next    = byteSwap(value.vn_next);
+}
+
+inline void normalize(Elf32_Vernaux& value, ByteOrder order) {
+    if (order == hostByteOrder()) return;
+    value.vna_hash  = byteSwap(value.vna_hash);
+    value.vna_flags = byteSwap(value.vna_flags);
+    value.vna_other = byteSwap(value.vna_other);
+    value.vna_name  = byteSwap(value.vna_name);
+    value.vna_next  = byteSwap(value.vna_next);
+}
+
+inline void normalize(Elf64_Vernaux& value, ByteOrder order) {
+    if (order == hostByteOrder()) return;
+    value.vna_hash  = byteSwap(value.vna_hash);
+    value.vna_flags = byteSwap(value.vna_flags);
+    value.vna_other = byteSwap(value.vna_other);
+    value.vna_name  = byteSwap(value.vna_name);
+    value.vna_next  = byteSwap(value.vna_next);
+}
+
+template <typename T>
+constexpr std::enable_if_t<std::is_arithmetic_v<T>> normalize(T& value, ByteOrder order) {
+    if (order != hostByteOrder()) {
+        value = byteSwap(value);
+    }
+}
+
 template <typename T>
 T readObject(const void* source, ByteOrder order) {
     T value{};
@@ -444,18 +828,38 @@ struct ElfTraits;
 
 template <>
 struct ElfTraits<Elf32_Ehdr> {
-    using Shdr = Elf32_Shdr;
-    using Phdr = Elf32_Phdr;
-    using Sym  = Elf32_Sym;
-    using Dyn  = Elf32_Dyn;
+    using Shdr    = Elf32_Shdr;
+    using Phdr    = Elf32_Phdr;
+    using Sym     = Elf32_Sym;
+    using Dyn     = Elf32_Dyn;
+    using Nhdr    = Elf32_Nhdr;
+    using Prop    = Elf32_Prop;
+    using Rel     = Elf32_Rel;
+    using Rela    = Elf32_Rela;
+    using Relr    = Elf32_Relr;
+    using Versym  = Elf32_Half;
+    using Verdef  = Elf32_Verdef;
+    using Verdaux = Elf32_Verdaux;
+    using Verneed = Elf32_Verneed;
+    using Vernaux = Elf32_Vernaux;
 };
 
 template <>
 struct ElfTraits<Elf64_Ehdr> {
-    using Shdr = Elf64_Shdr;
-    using Phdr = Elf64_Phdr;
-    using Sym  = Elf64_Sym;
-    using Dyn  = Elf64_Dyn;
+    using Shdr    = Elf64_Shdr;
+    using Phdr    = Elf64_Phdr;
+    using Sym     = Elf64_Sym;
+    using Dyn     = Elf64_Dyn;
+    using Nhdr    = Elf64_Nhdr;
+    using Prop    = Elf64_Prop;
+    using Rel     = Elf64_Rel;
+    using Rela    = Elf64_Rela;
+    using Relr    = Elf64_Relr;
+    using Versym  = Elf64_Half;
+    using Verdef  = Elf64_Verdef;
+    using Verdaux = Elf64_Verdaux;
+    using Verneed = Elf64_Verneed;
+    using Vernaux = Elf64_Vernaux;
 };
 
 }

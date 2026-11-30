@@ -121,6 +121,9 @@ void printSegments(const Reader& reader, const std::vector<Phdr>& segments) {
             case elf::PT_GNU_PROPERTY:
                 std::cout << "GNU_PROPERTY";
                 break;
+            case elf::PT_GNU_SFRAME:
+                std::cout << "GNU_SFRAME";
+                break;
             default:
                 if (segment.p_type >= elf::PT_LOPROC && segment.p_type <= elf::PT_HIPROC) {
                     std::cout << "PROC_SPECIFIC";
@@ -269,10 +272,9 @@ void printDynamicLibs(
 template <typename Ehdr>
 void parseSegments(const Reader& reader, const Ehdr& header, elf::ByteOrder order) {
     using Phdr = typename elf::ElfTraits<Ehdr>::Phdr;
-    using Dyn  = typename elf::ElfTraits<Ehdr>::Dyn;
 
     if (!checkSegments(header.e_phnum, header.e_phoff)) {
-        std::cerr << "Error: Didn't find any segments" << '\n';
+        std::cout << "Segments: None" << '\n';
         return;
     }
 
@@ -291,9 +293,49 @@ void parseSegments(const Reader& reader, const Ehdr& header, elf::ByteOrder orde
         return;
     }
 
+    (void)reader;
     printSegments(reader, segments);
-    printDynamicLibs<Phdr, Dyn>(reader, segments, order);
 }
+
+template std::vector<elf::Elf32_Phdr> readProgramHeaders<elf::Elf32_Phdr>(
+    const Reader& reader,
+    elf::Elf64_Off offset,
+    elf::Elf64_Half count,
+    elf::Elf64_Half entrySize,
+    elf::ByteOrder order
+);
+
+template std::vector<elf::Elf64_Phdr> readProgramHeaders<elf::Elf64_Phdr>(
+    const Reader& reader,
+    elf::Elf64_Off offset,
+    elf::Elf64_Half count,
+    elf::Elf64_Half entrySize,
+    elf::ByteOrder order
+);
+
+template bool vaddrToOffset<elf::Elf32_Phdr>(
+    const std::vector<elf::Elf32_Phdr>& segments,
+    elf::Elf64_Addr vaddr,
+    elf::Elf64_Off& offset
+);
+
+template bool vaddrToOffset<elf::Elf64_Phdr>(
+    const std::vector<elf::Elf64_Phdr>& segments,
+    elf::Elf64_Addr vaddr,
+    elf::Elf64_Off& offset
+);
+
+template void printDynamicLibs<elf::Elf32_Phdr, elf::Elf32_Dyn>(
+    const Reader& reader,
+    const std::vector<elf::Elf32_Phdr>& segments,
+    elf::ByteOrder order
+);
+
+template void printDynamicLibs<elf::Elf64_Phdr, elf::Elf64_Dyn>(
+    const Reader& reader,
+    const std::vector<elf::Elf64_Phdr>& segments,
+    elf::ByteOrder order
+);
 
 template void parseSegments<elf::Elf32_Ehdr>(
     const Reader& reader,

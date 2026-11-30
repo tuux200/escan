@@ -10,7 +10,7 @@
 [![macOS](https://img.shields.io/badge/platform-macOS-000000?logo=apple&logoColor=white)](https://www.apple.com/macos/)
 [![Windows](https://img.shields.io/badge/platform-Windows-0078D6?logo=windows&logoColor=white)](https://www.microsoft.com/windows/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](../LICENSE)
-[![Version](https://img.shields.io/badge/version-1.1.0-blue.svg)](https://github.com/tuux200/escan/releases)
+[![Version](https://img.shields.io/badge/version-1.2.0-blue.svg)](https://github.com/tuux200/escan/releases)
 
 [English](../README.md) | **Русский** | [English (en/)](../en/README.md)
 
@@ -54,7 +54,14 @@
 | ---- | ----- |
 | `-A`, `--analysis` | Анализ заголовка ELF: magic, class, data encoding, version, OS/ABI, type, machine, entry point и layout |
 | `-S`, `--sections` | Таблица секций и таблицы имён (демангленные имена функций и символов) |
-| `-P`, `--segments` | Программные сегменты, флаги сегментов и зависимости от разделяемых объектов (`DT_NEEDED`, `DT_SONAME`) |
+| `-P`, `--segments` | Программные сегменты и флаги сегментов |
+| `-n`, `--notes` | Notes, build ID, ABI-теги и GNU properties |
+| `-d`, `--dynamic` | Динамическая секция, теги и зависимости от разделяемых объектов |
+| `-r`, `--relocations` | Секции релокаций (`REL`, `RELA`, `RELR`) |
+| `-V`, `--versions` | Определения, требования и индексы версий символов |
+| `-t`, `--section-map` | Отображение секций на сегменты |
+| `-e`, `--everything` | Заголовок, секции и сегменты |
+| `-a`, `--all` | Все отчёты |
 | `-h`, `--help` | Справка по использованию |
 | `--version` | Версия программы |
 
@@ -64,9 +71,13 @@
   вызов соответствующего парсера;
 - автоматическое определение порядка байтов (`ELFDATA2LSB` / `ELFDATA2MSB`)
   и декодирование полей с учётом endianness;
+- notes, GNU build ID, ABI-теги и GNU property-флаги;
+- динамические теги, типы релокаций и аннотации версий символов;
+- отображение секций на программные сегменты;
 - вычисление смещений адресов сегментов в файле для таблиц динамических строк;
 - корректная обработка stripped и статически слинкованных бинарников;
-- объединённые короткие флаги, например `-ASP`.
+- объединённые короткие флаги, например `-ASP` и `-anV`;
+- запуск одной командой `escan`: подключите входящий в репозиторий `bashrc`.
 
 ## 3. Требования
 
@@ -101,7 +112,14 @@ escan [опции] <файл>
 | ----- | -------- |
 | `-A`, `--analysis` | Анализ заголовка ELF |
 | `-S`, `--sections` | Секции и таблицы имён |
-| `-P`, `--segments` | Сегменты и разделяемые объекты |
+| `-P`, `--segments` | Сегменты и флаги сегментов |
+| `-n`, `--notes` | Notes и GNU properties |
+| `-d`, `--dynamic` | Динамическая секция и разделяемые объекты |
+| `-r`, `--relocations` | Секции релокаций |
+| `-V`, `--versions` | Информация о версиях символов |
+| `-t`, `--section-map` | Отображение секций на сегменты |
+| `-e`, `--everything` | Заголовок, секции и сегменты |
+| `-a`, `--all` | Все отчёты |
 | `-h`, `--help` | Показать справку |
 | `--version` | Показать версию |
 
@@ -113,9 +131,15 @@ escan [опции] <файл>
 ```sh
 escan -A /bin/ls          # анализ заголовка
 escan -S /bin/ls          # секции и имена функций
-escan -P /bin/ls          # сегменты и зависимости .so
-escan -A -S -P ./a.out    # всё сразу
+escan -P /bin/ls          # сегменты
+escan -n /bin/ls          # notes и GNU properties
+escan -d /bin/ls          # динамическая секция и зависимости .so
+escan -r /bin/ls          # релокации
+escan -V /bin/ls          # версии символов
+escan -t /bin/ls          # отображение секций на сегменты
+escan -A -S -P ./a.out    # заголовок, секции и сегменты
 escan -ASP ./a.out        # объединённая форма
+escan -a ./a.out          # все отчёты
 escan --version
 ```
 
@@ -162,13 +186,23 @@ escan/
 │   ├── Elf.hpp             структуры ELF32 / ELF64, константы и endian-хелперы
 │   ├── ElfParse.hpp        API анализа заголовка
 │   ├── NameTables.hpp      API секций и таблиц имён
-│   ├── ParseSegments.hpp   API сегментов и динамической секции
+│   ├── ParseSegments.hpp   API сегментов
+│   ├── Dynamic.hpp         API динамической секции
+│   ├── Notes.hpp           API notes и GNU properties
+│   ├── Relocations.hpp     API секций релокаций
+│   ├── Versions.hpp        API версий символов
+│   ├── SectionMap.hpp      API отображения секций на сегменты
 │   ├── Reader.hpp          кросс-платформенный mmap-reader
 │   └── Cli.hpp             точка входа CLI
 └── src/
     ├── ElfParse.cpp        отчёт -A
     ├── NameTables.cpp      отчёт -S
     ├── ParseSegments.cpp   отчёт -P
+    ├── Dynamic.cpp         отчёт -d
+    ├── Notes.cpp           отчёт -n
+    ├── Relocations.cpp     отчёт -r
+    ├── Versions.cpp        отчёт -V
+    ├── SectionMap.cpp      отчёт -t
     ├── Reader.cpp          реализация mmap / MapViewOfFile
     ├── cli.cpp             разбор опций и диспетчеризация
     └── main.cpp

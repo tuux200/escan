@@ -10,7 +10,7 @@
 [![macOS](https://img.shields.io/badge/platform-macOS-000000?logo=apple&logoColor=white)](https://www.apple.com/macos/)
 [![Windows](https://img.shields.io/badge/platform-Windows-0078D6?logo=windows&logoColor=white)](https://www.microsoft.com/windows/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](../LICENSE)
-[![Version](https://img.shields.io/badge/version-1.1.0-blue.svg)](https://github.com/tuux200/escan/releases)
+[![Version](https://img.shields.io/badge/version-1.2.0-blue.svg)](https://github.com/tuux200/escan/releases)
 
 **English** | [Русский](../ru/README.md)
 
@@ -54,7 +54,14 @@ Unlike `readelf`, `escan`:
 | ---- | ------ |
 | `-A`, `--analysis` | ELF header analysis: magic, class, data encoding, version, OS/ABI, type, machine, entry point and header layout |
 | `-S`, `--sections` | Section table and name tables (demangled function and symbol names) |
-| `-P`, `--segments` | Program segments, segment flags and shared object dependencies (`DT_NEEDED`, `DT_SONAME`) |
+| `-P`, `--segments` | Program segments and segment flags |
+| `-n`, `--notes` | Notes, build IDs, ABI tags and GNU properties |
+| `-d`, `--dynamic` | Dynamic section, tags and shared object dependencies |
+| `-r`, `--relocations` | Relocation sections (`REL`, `RELA`, `RELR`) |
+| `-V`, `--versions` | Symbol version definitions, requirements and indexes |
+| `-t`, `--section-map` | Section to segment mapping |
+| `-e`, `--everything` | Header, sections and segments |
+| `-a`, `--all` | Every report |
 | `-h`, `--help` | Usage summary |
 | `--version` | Version string |
 
@@ -65,8 +72,12 @@ Additional capabilities:
 - automatic byte-order detection (`ELFDATA2LSB` / `ELFDATA2MSB`) with
   endian-aware field decoding;
 - segment address to file offset resolution for dynamic string tables;
+- notes, GNU build IDs, ABI tags and GNU property features;
+- dynamic tags, relocation types and symbol version annotations;
+- section-to-segment mapping for every program header;
 - graceful reporting of stripped and static binaries;
-- combined short flags such as `-ASP`.
+- combined short flags such as `-ASP` and `-anV`;
+- one-word invocation: source the bundled `bashrc` and run `escan` from anywhere.
 
 ## 3. Requirements
 
@@ -101,7 +112,14 @@ escan [options] <file>
 | ------ | ----------- |
 | `-A`, `--analysis` | ELF header analysis |
 | `-S`, `--sections` | Sections and name tables |
-| `-P`, `--segments` | Segments and shared objects |
+| `-P`, `--segments` | Segments and segment flags |
+| `-n`, `--notes` | Notes and GNU properties |
+| `-d`, `--dynamic` | Dynamic section and shared objects |
+| `-r`, `--relocations` | Relocation sections |
+| `-V`, `--versions` | Symbol version information |
+| `-t`, `--section-map` | Section to segment mapping |
+| `-e`, `--everything` | Header, sections and segments |
+| `-a`, `--all` | Every report |
 | `-h`, `--help` | Show help |
 | `--version` | Show version |
 
@@ -113,9 +131,15 @@ flag is given, `-A` is used.
 ```sh
 escan -A /bin/ls          # header analysis
 escan -S /bin/ls          # sections and function names
-escan -P /bin/ls          # segments and .so dependencies
-escan -A -S -P ./a.out    # everything at once
+escan -P /bin/ls          # segments
+escan -n /bin/ls          # notes and GNU properties
+escan -d /bin/ls          # dynamic section and .so dependencies
+escan -r /bin/ls          # relocations
+escan -V /bin/ls          # symbol versions
+escan -t /bin/ls          # section to segment mapping
+escan -A -S -P ./a.out    # header, sections and segments
 escan -ASP ./a.out        # packed form
+escan -a ./a.out          # every report
 escan --version
 ```
 
@@ -162,13 +186,23 @@ escan/
 │   ├── Elf.hpp             ELF32 / ELF64 structures, constants and endian helpers
 │   ├── ElfParse.hpp        header analysis API
 │   ├── NameTables.hpp      sections and name tables API
-│   ├── ParseSegments.hpp   segments and dynamic section API
+│   ├── ParseSegments.hpp   segments API
+│   ├── Dynamic.hpp         dynamic section API
+│   ├── Notes.hpp           notes and GNU properties API
+│   ├── Relocations.hpp     relocation sections API
+│   ├── Versions.hpp        symbol version API
+│   ├── SectionMap.hpp      section-to-segment mapping API
 │   ├── Reader.hpp          cross-platform mmap reader
 │   └── Cli.hpp             command line entry point
 └── src/
     ├── ElfParse.cpp        -A report
     ├── NameTables.cpp      -S report
     ├── ParseSegments.cpp   -P report
+    ├── Dynamic.cpp         -d report
+    ├── Notes.cpp           -n report
+    ├── Relocations.cpp     -r report
+    ├── Versions.cpp        -V report
+    ├── SectionMap.cpp      -t report
     ├── Reader.cpp          mmap / MapViewOfFile implementation
     ├── cli.cpp             option parsing and dispatch
     └── main.cpp

@@ -10,10 +10,15 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 add_executable(escan
     src/main.cpp
     src/cli.cpp
+    src/Dynamic.cpp
     src/ElfParse.cpp
     src/NameTables.cpp
+    src/Notes.cpp
     src/ParseSegments.cpp
     src/Reader.cpp
+    src/Relocations.cpp
+    src/SectionMap.cpp
+    src/Versions.cpp
 )
 
 target_include_directories(escan PRIVATE
